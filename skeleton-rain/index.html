@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skeleton Rain ☠️</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            overflow: hidden;
+            background: linear-gradient(to bottom, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            font-family: 'Courier New', monospace;
+        }
+
+        #canvas {
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        .title {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            text-align: center;
+            color: #fff;
+            text-shadow: 0 0 10px #ff0000, 0 0 20px #ff0000, 0 0 30px #ff0000;
+            animation: pulse 2s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        .title h1 {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            letter-spacing: 0.5rem;
+        }
+
+        .title p {
+            font-size: 1.5rem;
+            opacity: 0.8;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .stats {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 10;
+            color: #fff;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            border: 1px solid #ff0000;
+        }
+
+        .controls {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+            color: #fff;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid #ff0000;
+        }
+
+        .controls button {
+            background: #ff0000;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            margin: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+
+        .controls button:hover {
+            background: #cc0000;
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+
+    <div class="title">
+        <h1>☠️ SKELETON RAIN ☠️</h1>
+        <p>The spookiest weather forecast ever</p>
+    </div>
+
+    <div class="stats">
+        <div>Skeletons: <span id="skeletonCount">0</span></div>
+        <div>Click to spawn: <span id="spawnCount">0</span></div>
+    </div>
+
+    <div class="controls">
+        <button onclick="addSkeletons(10)">+10 Skeletons</button>
+        <button onclick="addSkeletons(50)">+50 Skeletons</button>
+        <button onclick="clearSkeletons()">Clear All</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        let skeletons = [];
+        let spawnCount = 0;
+
+        // Skeleton emoji with different variations
+        const skeletonEmojis = ['💀', '☠️', '🦴', '⚰️'];
+
+        // Resize canvas to full window
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Skeleton class
+        class Skeleton {
+            constructor() {
+                this.reset();
+                this.y = Math.random() * canvas.height; // Start at random height initially
+            }
+
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = -50;
+                this.size = Math.random() * 30 + 20;
+                this.speedY = Math.random() * 3 + 2;
+                this.speedX = (Math.random() - 0.5) * 2;
+                this.rotation = Math.random() * 360;
+                this.rotationSpeed = (Math.random() - 0.5) * 4;
+                this.emoji = skeletonEmojis[Math.floor(Math.random() * skeletonEmojis.length)];
+                this.opacity = Math.random() * 0.5 + 0.5;
+            }
+
+            update() {
+                this.y += this.speedY;
+                this.x += this.speedX;
+                this.rotation += this.rotationSpeed;
+
+                // Reset if off screen
+                if (this.y > canvas.height + 50) {
+                    this.reset();
+                }
+
+                // Wrap around horizontally
+                if (this.x > canvas.width + 50) {
+                    this.x = -50;
+                } else if (this.x < -50) {
+                    this.x = canvas.width + 50;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation * Math.PI / 180);
+                ctx.globalAlpha = this.opacity;
+                ctx.font = `${this.size}px Arial`;
+                ctx.fillText(this.emoji, 0, 0);
+                ctx.restore();
+            }
+        }
+
+        // Create initial skeletons
+        function createSkeletons(count) {
+            for (let i = 0; i < count; i++) {
+                const skeleton = new Skeleton();
+                skeleton.y = Math.random() * canvas.height;
+                skeletons.push(skeleton);
+            }
+            updateStats();
+        }
+
+        // Add more skeletons
+        function addSkeletons(count) {
+            for (let i = 0; i < count; i++) {
+                skeletons.push(new Skeleton());
+            }
+            updateStats();
+        }
+
+        // Clear all skeletons
+        function clearSkeletons() {
+            skeletons = [];
+            updateStats();
+        }
+
+        // Update stats
+        function updateStats() {
+            document.getElementById('skeletonCount').textContent = skeletons.length;
+            document.getElementById('spawnCount').textContent = spawnCount;
+        }
+
+        // Click to spawn skeleton
+        canvas.addEventListener('click', (e) => {
+            const skeleton = new Skeleton();
+            skeleton.x = e.clientX;
+            skeleton.y = e.clientY;
+            skeleton.speedY = Math.random() * 2 + 1;
+            skeletons.push(skeleton);
+            spawnCount++;
+            updateStats();
+        });
+
+        // Mouse movement affects nearby skeletons
+        let mouseX = 0;
+        let mouseY = 0;
+
+        canvas.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        });
+
+        // Animation loop
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            skeletons.forEach(skeleton => {
+                skeleton.update();
+                skeleton.draw();
+
+                // Mouse interaction - push skeletons away
+                const dx = skeleton.x - mouseX;
+                const dy = skeleton.y - mouseY;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+
+                if (distance < 150) {
+                    const force = (150 - distance) / 150;
+                    skeleton.x += (dx / distance) * force * 5;
+                    skeleton.rotation += force * 10;
+                }
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        // Start
+        createSkeletons(50);
+        animate();
+
+        console.log('☠️ Skeleton Rain initialized! Click anywhere to spawn more skeletons!');
+    </script>
+</body>
+</html>

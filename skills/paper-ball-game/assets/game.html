@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🗑️ Paper Ball Throw - Angry Birds Style</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            overflow: hidden;
+            color: #fff;
+        }
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        canvas { display: block; cursor: crosshair; }
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 20px;
+            border-radius: 15px;
+            min-width: 250px;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(74, 222, 128, 0.3);
+        }
+        .ui-section {
+            margin-bottom: 15px;
+        }
+        h2 { 
+            margin: 0 0 10px 0; 
+            font-size: 20px;
+            color: #4ade80;
+        }
+        .stat {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+            font-size: 14px;
+        }
+        .stat-label { color: #aaa; }
+        .stat-value { 
+            color: #4ade80; 
+            font-weight: bold;
+            font-size: 16px;
+        }
+        #power-meter {
+            width: 100%;
+            height: 25px;
+            background: #333;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid #555;
+        }
+        #power-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #22c55e, #eab308, #ef4444);
+            transition: width 0.05s;
+            border-radius: 10px;
+        }
+        #level-indicator {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 15px 30px;
+            border-radius: 20px;
+            font-size: 18px;
+            border: 2px solid #4ade80;
+        }
+        .controls-hint {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 12px 25px;
+            border-radius: 10px;
+            font-size: 14px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .controls-hint strong { color: #4ade80; }
+        button {
+            background: #4ade80;
+            color: #fff;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.2s;
+            margin: 5px;
+        }
+        button:hover { background: #22c55e; transform: scale(1.05); }
+        button:active { transform: scale(0.95); }
+        .success-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(34, 197, 94, 0.95);
+            padding: 40px 60px;
+            border-radius: 20px;
+            font-size: 28px;
+            text-align: center;
+            display: none;
+            z-index: 200;
+            border: 3px solid #fff;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+        .next-level-btn {
+            margin-top: 20px;
+            display: none;
+            background: #fff;
+            color: #22c55e;
+        }
+        .next-level-btn:hover { background: #f0fdf4; }
+        #trajectory-line {
+            position: absolute;
+            pointer-events: none;
+            z-index: 50;
+        }
+        .aim-line {
+            stroke: #4ade80;
+            stroke-width: 3;
+            stroke-dasharray: 10, 5;
+            fill: none;
+            filter: drop-shadow(0 0 5px #4ade80);
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container"></div>
+    
+    <div id="ui">
+        <div class="ui-section">
+            <h2>🎯 Level <span id="level">1</span></h2>
+            <div class="stat">
+                <span class="stat-label">Score:</span>
+                <span class="stat-value" id="score">0</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Attempts:</span>
+                <span class="stat-value" id="attempts">0</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Best:</span>
+                <span class="stat-value" id="best">-</span>
+            </div>
+        </div>
+        
+        <div class="ui-section">
+            <h2>💪 Throw Power</h2>
+            <div id="power-meter">
+                <div id="power-fill" style="width: 0%"></div>
+            </div>
+            <div style="text-align: center; margin-top: 5px; font-size: 12px; color: #888;">
+                <span id="power-text">0%</span>
+            </div>
+        </div>
+        
+        <div class="ui-section">
+            <button id="reset-btn">🔄 Retry</button>
+            <button id="next-level-btn" class="next-level-btn">➡️ Next Level</button>
+        </div>
+    </div>
+    
+    <div id="controls-hint">
+        <strong>Drag BACKWARD from the ball</strong> to aim & power up<br>
+        <small>Release to throw!</small>
+    </div>
+    
+    <div id="level-indicator">
+        Level <span id="level-display">1</span> Complete!
+    </div>
+    
+    <div class="success-message" id="success-msg">
+        🎉 Perfect Throw!<br>
+        <span id="next-level-text">Next level ready!</span>
+        <button class="next-level-btn" id="success-next-btn">Next Level ➡️</button>
+    </div>
+
+    <!-- Three.js + Cannon.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
+    
+    <script>
+        // Game state
+        const gameState = {
+            level: 1,
+            score: 0,
+            attempts: 0,
+            bestScore: 0,
+            ball: null,
+            ballStartPos: new THREE.Vector3(-8, 2, 0),
+            dustbin: null,
+            fans: [],
+            isAiming: false,
+            aimStart: null,
+            aimEnd: null,
+            isThrown: false,
+            ballInDustbin: false,
+            trajectoryLine: null,
+            aimIndicator: null,
+            slingshot: null
+        };
+
+        // Three.js setup
+        let scene, camera, renderer, world;
+        
+        // Level configurations - more balanced
+        const levels = {
+            1: {
+                fanCount: 0,
+                fanSpeed: 0,
+                windStrength: 0,
+                description: 'Tutorial: No obstacles'
+            },
+            2: {
+                fanCount: 1,
+                fanSpeed: 1.0,
+                windStrength: 0.8,
+                description: '1 fan - easy start'
+            },
+            3: {
+                fanCount: 2,
+                fanSpeed: 1.2,
+                windStrength: 1.0,
+                description: '2 fans - aim carefully!'
+            },
+            4: {
+                fanCount: 3,
+                fanSpeed: 1.5,
+                windStrength: 1.3,
+                description: '3 fans - master this!'
+            },
+            5: {
+                fanCount: 4,
+                fanSpeed: 2.0,
+                windStrength: 1.8,
+                description: 'Extreme challenge!'
+            },
+            6: {
+                fanCount: 5,
+                fanSpeed: 2.5,
+                windStrength: 2.2,
+                description: 'IMPOSSIBLE?'
+            }
+        };
+
+        // Initialize game
+        function init() {
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a1a2e);
+            
+            // Camera - better view for aiming
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 8, 15);
+            camera.lookAt(0, 2, 0);
+            
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('game-container').appendChild(renderer.domElement);
+            
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1.2);
+            directionalLight.position.set(5, 15, 5);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            scene.add(directionalLight);
+            
+            // Point light for ball
+            const ballLight = new THREE.PointLight(0xffffff, 0.5, 10);
+            ballLight.position.copy(gameState.ballStartPos);
+            ballLight.position.y += 2;
+            scene.add(ballLight);
+            
+            // Floor
+            const floorGeometry = new THREE.PlaneGeometry(40, 30);
+            const floorMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x2a2a3a,
+                roughness: 0.9
+            });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+            
+            // Physics world
+            world = new CANNON.World();
+            world.gravity.set(0, -15, 0);
+            world.solver.iterations = 10;
+            
+            // Create objects
+            createDustbin();
+            createPaperBall();
+            createSlingshot();
+            createAimIndicator();
+            
+            // Load level
+            loadLevel(gameState.level);
+            
+            // Events
+            window.addEventListener('resize', onWindowResize);
+            renderer.domElement.addEventListener('mousedown', onMouseDown);
+            renderer.domElement.addEventListener('mouseup', onMouseUp);
+            renderer.domElement.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('keydown', onKeyDown);
+            
+            // Touch support
+            renderer.domElement.addEventListener('touchstart', onTouchStart, { passive: false });
+            renderer.domElement.addEventListener('touchmove', onTouchMove, { passive: false });
+            renderer.domElement.addEventListener('touchend', onTouchEnd, { passive: false });
+            
+            // UI
+            document.getElementById('reset-btn').addEventListener('click', resetLevel);
+            document.getElementById('next-level-btn').addEventListener('click', nextLevel);
+            document.getElementById('success-next-btn').addEventListener('click', nextLevel);
+            
+            // Start loop
+            animate();
+        }
+
+        // Create crumpled paper ball
+        function createPaperBall() {
+            const geometry = new THREE.IcosahedronGeometry(0.5, 2);
+            
+            // Randomize vertices for crumpled look
+            const positions = geometry.attributes.position;
+            for (let i = 0; i < positions.count; i++) {
+                const x = positions.getX(i);
+                const y = positions.getY(i);
+                const z = positions.getZ(i);
+                positions.setXYZ(
+                    x + (Math.random() - 0.5) * 0.08,
+                    y + (Math.random() - 0.5) * 0.08,
+                    z + (Math.random() - 0.5) * 0.08,
+                    i
+                );
+            }
+            geometry.computeVertexNormals();
+            
+            const material = new THREE.MeshStandardMaterial({
+                color: 0xf5f5f5,
+                roughness: 0.95,
+                metalness: 0.1
+            });
+            
+            gameState.ball = new THREE.Mesh(geometry, material);
+            gameState.ball.castShadow = true;
+            gameState.ball.position.copy(gameState.ballStartPos);
+            
+            // Physics body
+            const shape = new CANNON.Sphere(0.5);
+            const body = new CANNON.Body({
+                mass: 0.8,
+                shape: shape,
+                position: new CANNON.Vec3(gameState.ballStartPos.x, gameState.ballStartPos.y, gameState.ballStartPos.z),
+                material: new CANNON.Material({
+                    restitution: 0.5,
+                    friction: 0.5
+                }),
+                linearDamping: 0.1,
+                angularDamping: 0.1
+            });
+            
+            world.addBody(body);
+            gameState.ball.userData.physicsBody = body;
+            scene.add(gameState.ball);
+        }
+
+        // Create slingshot
+        function createSlingshot() {
+            const group = new THREE.Group();
+            
+            // Forks
+            const forkGeometry = new THREE.CylinderGeometry(0.08, 0.08, 2.5);
+            const woodMaterial = new THREE.MeshStandardMaterial({
+                color: 0x8B4513,
+                roughness: 0.8
+            });
+            
+            for (let i = -1; i <= 1; i += 2) {
+                const fork = new THREE.Mesh(forkGeometry, woodMaterial);
+                fork.position.set(gameState.ballStartPos.x - 1.5, gameState.ballStartPos.y, i * 0.3);
+                fork.rotation.z = Math.PI * 0.1;
+                group.add(fork);
+            }
+            
+            // Base
+            const baseGeometry = new THREE.CylinderGeometry(0.15, 0.2, 1.5);
+            const base = new THREE.Mesh(baseGeometry, woodMaterial);
+            base.position.set(gameState.ballStartPos.x - 2.5, gameState.ballStartPos.y - 1.5, 0);
+            group.add(base);
+            
+            gameState.slingshot = group;
+            scene.add(group);
+        }
+
+        // Create aim indicator (trajectory line)
+        function createAimIndicator() {
+            const points = [];
+            const geometry = new THREE.BufferGeometry().setFromPoints(points);
+            const material = new THREE.LineBasicMaterial({ 
+                color: 0x4ade80,
+                linewidth: 3,
+                transparent: true,
+                opacity: 0.8
+            });
+            
+            gameState.trajectoryLine = new THREE.Line(geometry, material);
+            gameState.trajectoryLine.visible = false;
+            scene.add(gameState.trajectoryLine);
+        }
+
+        // Create dustbin
+        function createDustbin() {
+            const group = new THREE.Group();
+            
+            // Bin body
+            const binGeometry = new THREE.CylinderGeometry(1.2, 1.8, 5);
+            const binMaterial = new THREE.MeshStandardMaterial({
+                color: 0x4a4a4a,
+                roughness: 0.7,
+                metalness: 0.3
+            });
+            const bin = new THREE.Mesh(binGeometry, binMaterial);
+            bin.position.set(8, 2.5, 0);
+            bin.castShadow = true;
+            group.add(bin);
+            
+            // Bin rim
+            const rimGeometry = new THREE.TorusGeometry(1.2, 0.15, 8, 32);
+            const rimMaterial = new THREE.MeshStandardMaterial({
+                color: 0x666666,
+                metalness: 0.5
+            });
+            const rim = new THREE.Mesh(rimGeometry, rimMaterial);
+            rim.position.set(8, 5, 0);
+            rim.rotation.x = Math.PI / 2;
+            group.add(rim);
+            
+            // Bin lines
+            const lineGeometry = new THREE.CylinderGeometry(1.25, 1.25, 5);
+            const lineMaterial = new THREE.MeshBasicMaterial({ color: 0x333333, transparent: true, opacity: 0.5 });
+            for (let i = 0; i < 3; i++) {
+                const line = new THREE.Mesh(lineGeometry, lineMaterial);
+                line.position.set(8, 2.5, 0);
+                line.rotation.y = (i * Math.PI * 2) / 3;
+                group.add(line);
+            }
+            
+            // Glow effect
+            const glowGeometry = new THREE.CylinderGeometry(1.3, 1.9, 5.1);
+            const glowMaterial = new THREE.MeshBasicMaterial({
+                color: 0x4ade80,
+                transparent: true,
+                opacity: 0.1
+            });
+            const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+            glow.position.set(8, 2.5, 0);
+            group.add(glow);
+            
+            gameState.dustbin = group;
+            scene.add(group);
+        }
+
+        // Create fan obstacle
+        function createFan(position, speed, windStrength) {
+            const group = new THREE.Group();
+            
+            // Fan blades
+            const bladeGeometry = new THREE.BoxGeometry(2.5, 0.08, 0.35);
+            const bladeMaterial = new THREE.MeshStandardMaterial({
+                color: 0x888888,
+                metalness: 0.9,
+                roughness: 0.2
+            });
+            
+            for (let i = 0; i < 4; i++) {
+                const blade = new THREE.Mesh(bladeGeometry, bladeMaterial);
+                blade.rotation.z = (i * Math.PI) / 2;
+                group.add(blade);
+            }
+            
+            // Fan housing
+            const housingGeometry = new THREE.CylinderGeometry(1.3, 0.6, 0.15);
+            const housingMaterial = new THREE.MeshStandardMaterial({
+                color: 0x555555,
+                roughness: 0.4,
+                metalness: 0.6
+            });
+            const housing = new THREE.Mesh(housingGeometry, housingMaterial);
+            housing.position.y = 0.4;
+            group.add(housing);
+            
+            // Wind particles (visual)
+            const particleGroup = new THREE.Group();
+            for (let i = 0; i < 20; i++) {
+                const particleGeometry = new THREE.SphereGeometry(0.05);
+                const particleMaterial = new THREE.MeshBasicMaterial({
+                    color: 0x4ade80,
+                    transparent: true,
+                    opacity: 0.4
+                });
+                const particle = new THREE.Mesh(particleGeometry, particleMaterial);
+                particle.position.set(
+                    (Math.random() - 0.5) * 2,
+                    (Math.random() - 0.5) * 2,
+                    Math.random() * 5 - 2
+                );
+                particleGroup.add(particle);
+            }
+            group.add(particleGroup);
+            
+            group.position.copy(position);
+            scene.add(group);
+            
+            return {
+                mesh: group,
+                particleGroup: particleGroup,
+                speed: speed,
+                windStrength: windStrength,
+                time: Math.random() * Math.PI * 2
+            };
+        }
+
+        // Load level configuration
+        function loadLevel(levelNum) {
+            // Clear existing fans
+            gameState.fans.forEach(fan => {
+                scene.remove(fan.mesh);
+            });
+            gameState.fans = [];
+            
+            const levelConfig = levels[levelNum] || levels[6];
+            
+            // Create fans
+            for (let i = 0; i < levelConfig.fanCount; i++) {
+                const fanPos = new THREE.Vector3(
+                    -2 + Math.random() * 8,
+                    3 + Math.random() * 4,
+                    (Math.random() - 0.5) * 6
+                );
+                
+                const fan = createFan(
+                    fanPos,
+                    levelConfig.fanSpeed * (0.9 + Math.random() * 0.2),
+                    levelConfig.windStrength * (0.8 + Math.random() * 0.4)
+                );
+                
+                gameState.fans.push(fan);
+            }
+            
+            // Update UI
+            document.getElementById('level').textContent = levelNum;
+            document.getElementById('level-display').textContent = levelNum;
+            
+            // Reset ball
+            resetBall();
+        }
+
+        // Reset ball to starting position
+        function resetBall() {
+            if (gameState.ball && gameState.ball.userData.physicsBody) {
+                const body = gameState.ball.userData.physicsBody;
+                body.position.set(gameState.ballStartPos.x, gameState.ballStartPos.y, gameState.ballStartPos.z);
+                body.velocity.set(0, 0, 0);
+                body.angularVelocity.set(0, 0, 0);
+                body.quaternion.set(0, 0, 0, 1);
+                
+                gameState.ball.position.copy(gameState.ballStartPos);
+                gameState.ball.rotation.set(0, 0, 0);
+            }
+            gameState.isThrown = false;
+            gameState.ballInDustbin = false;
+            gameState.isAiming = false;
+            updatePowerMeter(0);
+        }
+
+        // Update power meter
+        function updatePowerMeter(power) {
+            const percent = Math.min(power * 100, 100);
+            document.getElementById('power-fill').style.width = percent + '%';
+            document.getElementById('power-text').textContent = Math.round(percent) + '%';
+        }
+
+        // Check if ball is in dustbin
+        function checkDustbinCollision() {
+            if (gameState.ball && gameState.dustbin && !gameState.ballInDustbin) {
+                const ballPos = gameState.ball.position;
+                const binPos = gameState.dustbin.position;
+                const distance = ballPos.distanceTo(binPos);
+                
+                // Must be above bin rim and close enough
+                if (distance < 1.8 && ballPos.y > 3 && ballPos.y < 5.5) {
+                    gameState.ballInDustbin = true;
+                    gameState.score += 150 - (gameState.level * 15);
+                    gameState.bestScore = Math.max(gameState.bestScore, gameState.score);
+                    
+                    document.getElementById('score').textContent = gameState.score;
+                    document.getElementById('best').textContent = gameState.bestScore;
+                    
+                    showSuccess();
+                }
+            }
+        }
+
+        // Show level complete
+        function showSuccess() {
+            const msg = document.getElementById('success-msg');
+            msg.style.display = 'block';
+            document.getElementById('next-level-btn').style.display = 'block';
+            
+            // Stop ball
+            if (gameState.ball && gameState.ball.userData.physicsBody) {
+                gameState.ball.userData.physicsBody.velocity.set(0, 0, 0);
+            }
+        }
+
+        // Hide success message
+        function hideSuccess() {
+            document.getElementById('success-msg').style.display = 'none';
+            document.getElementById('next-level-btn').style.display = 'none';
+        }
+
+        // Reset level
+        function resetLevel() {
+            hideSuccess();
+            gameState.attempts++;
+            document.getElementById('attempts').textContent = gameState.attempts;
+            loadLevel(gameState.level);
+        }
+
+        // Next level
+        function nextLevel() {
+            const maxLevel = Object.keys(levels).length;
+            if (gameState.level < maxLevel) {
+                gameState.level++;
+                loadLevel(gameState.level);
+            } else {
+                alert('🎉 Congratulations! You beat all levels!\nFinal Score: ' + gameState.score);
+                gameState.level = 1;
+                gameState.score = 0;
+                gameState.bestScore = 0;
+                loadLevel(1);
+            }
+            hideSuccess();
+        }
+
+        // Get raycast from mouse position
+        function getRaycaster(event) {
+            const mouse = new THREE.Vector2();
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            
+            const raycaster = new THREE.Raycaster();
+            raycaster.setFromCamera(mouse, camera);
+            
+            return raycaster;
+        }
+
+        // Check if clicking on or near the ball
+        function isClickingOnBall(event) {
+            if (!gameState.ball || gameState.isThrown) return false;
+            
+            const raycaster = getRaycaster(event);
+            const intersects = raycaster.intersectObject(gameState.ball);
+            
+            return intersects.length > 0;
+        }
+
+        // Mouse down - start aiming
+        function onMouseDown(event) {
+            if (event.button === 0) { // Left click
+                gameState.isAiming = true;
+                gameState.aimStart = {
+                    x: event.clientX,
+                    y: event.clientY
+                };
+                gameState.aimEnd = {
+                    x: event.clientX,
+                    y: event.clientY
+                };
+            }
+        }
+
+        // Touch start
+        function onTouchStart(event) {
+            event.preventDefault();
+            const touch = event.touches[0];
+            gameState.isAiming = true;
+            gameState.aimStart = {
+                x: touch.clientX,
+                y: touch.clientY
+            };
+            gameState.aimEnd = {
+                x: touch.clientX,
+                y: touch.clientY
+            };
+        }
+
+        // Mouse move - update aim
+        function onMouseMove(event) {
+            if (gameState.isAiming && !gameState.isThrown) {
+                gameState.aimEnd = {
+                    x: event.clientX,
+                    y: event.clientY
+                };
+                
+                // Calculate pull distance (drag backward from start)
+                const pullDistance = Math.sqrt(
+                    Math.pow(gameState.aimStart.x - gameState.aimEnd.x, 2) +
+                    Math.pow(gameState.aimStart.y - gameState.aimEnd.y, 2)
+                );
+                
+                // Normalize pull distance (0 to 1)
+                const normalizedPull = Math.min(pullDistance / 300, 1);
+                updatePowerMeter(normalizedPull);
+                
+                // Update trajectory
+                updateTrajectory(normalizedPull);
+            }
+        }
+
+        // Touch move
+        function onTouchMove(event) {
+            event.preventDefault();
+            const touch = event.touches[0];
+            
+            if (gameState.isAiming && !gameState.isThrown) {
+                gameState.aimEnd = {
+                    x: touch.clientX,
+                    y: touch.clientY
+                };
+                
+                const pullDistance = Math.sqrt(
+                    Math.pow(gameState.aimStart.x - gameState.aimEnd.x, 2) +
+                    Math.pow(gameState.aimStart.y - gameState.aimEnd.y, 2)
+                );
+                
+                const normalizedPull = Math.min(pullDistance / 300, 1);
+                updatePowerMeter(normalizedPull);
+                updateTrajectory(normalizedPull);
+            }
+        }
+
+        // Update trajectory prediction
+        function updateTrajectory(power) {
+            if (!gameState.trajectoryLine) return;
+            
+            gameState.trajectoryLine.visible = power > 0.1;
+            
+            // Calculate aim direction (opposite of drag)
+            const dx = gameState.aimStart.x - gameState.aimEnd.x;
+            const dy = gameState.aimEnd.y - gameState.aimStart.y; // Flip Y
+            
+            // Create trajectory points
+            const points = [];
+            const startX = gameState.ballStartPos.x;
+            const startY = gameState.ballStartPos.y;
+            const startZ = gameState.ballStartPos.z;
+            
+            // Launch velocity based on aim direction and power
+            const launchVelocity = {
+                x: (dx / 300) * power * 30,
+                y: (dy / 200) * power * 25,
+                z: 0
+            };
+            
+            // Simulate trajectory (simple projectile motion)
+            const steps = 30;
+            for (let i = 0; i < steps; i++) {
+                const t = i / steps * 1.5; // 1.5 seconds of flight
+                
+                const x = startX + launchVelocity.x * t;
+                const y = startY + launchVelocity.y * t - 7.5 * t * t;
+                const z = startZ;
+                
+                points.push(new THREE.Vector3(x, Math.max(y, 0), z));
+                
+                // Stop at ground
+                if (y < 0) break;
+            }
+            
+            const geometry = new THREE.BufferGeometry().setFromPoints(points);
+            gameState.trajectoryLine.geometry.dispose();
+            gameState.trajectoryLine.geometry = geometry;
+        }
+
+        // Mouse up - throw
+        function onMouseUp(event) {
+            if (gameState.isAiming && event.button === 0) {
+                gameState.isAiming = false;
+                gameState.trajectoryLine.visible = false;
+                
+                // Calculate throw
+                const dx = gameState.aimStart.x - gameState.aimEnd.x;
+                const dy = gameState.aimEnd.y - gameState.aimStart.y;
+                
+                const pullDistance = Math.sqrt(dx * dx + dy * dy);
+                const power = Math.min(pullDistance / 300, 1);
+                
+                if (power > 0.1) {
+                    throwBall(dx, dy, power);
+                } else {
+                    updatePowerMeter(0);
+                }
+            }
+        }
+
+        // Touch end
+        function onTouchEnd(event) {
+            event.preventDefault();
+            gameState.isAiming = false;
+            gameState.trajectoryLine.visible = false;
+            
+            const dx = gameState.aimStart.x - gameState.aimEnd.x;
+            const dy = gameState.aimEnd.y - gameState.aimStart.y;
+            
+            const pullDistance = Math.sqrt(dx * dx + dy * dy);
+            const power = Math.min(pullDistance / 300, 1);
+            
+            if (power > 0.1) {
+                throwBall(dx, dy, power);
+            } else {
+                updatePowerMeter(0);
+            }
+        }
+
+        // Throw ball
+        function throwBall(dx, dy, power) {
+            if (gameState.ball && gameState.ball.userData.physicsBody) {
+                const body = gameState.ball.userData.physicsBody;
+                
+                // Calculate launch direction
+                const launchVelocity = {
+                    x: (dx / 300) * power * 40,
+                    y: (dy / 200) * power * 35,
+                    z: 0
+                };
+                
+                body.velocity.set(launchVelocity.x, launchVelocity.y, launchVelocity.z);
+                
+                gameState.isThrown = true;
+                gameState.power = 0;
+                updatePowerMeter(0);
+            }
+        }
+
+        // Keyboard controls
+        function onKeyDown(event) {
+            if (event.key === 'r' || event.key === 'R') {
+                resetLevel();
+            }
+        }
+
+        // Update fans
+        function updateFans(deltaTime) {
+            gameState.fans.forEach(fan => {
+                // Rotate fan blades
+                fan.mesh.children[0].rotation.y += fan.speed * deltaTime * 5;
+                fan.mesh.children[1].rotation.y += fan.speed * deltaTime * 5;
+                fan.mesh.children[2].rotation.y += fan.speed * deltaTime * 5;
+                fan.mesh.children[3].rotation.y += fan.speed * deltaTime * 5;
+                
+                // Update particle positions
+                fan.time += deltaTime * fan.speed;
+                fan.particleGroup.children.forEach((particle, i) => {
+                    const offset = i * 0.3;
+                    particle.position.y = Math.sin(fan.time + offset) * 0.5;
+                    particle.position.x = particle.position.x * 0.99 + (Math.random() - 0.5) * 0.1;
+                    
+                    // Reset particle if too far
+                    if (Math.abs(particle.position.x) > 1.5) {
+                        particle.position.x = (Math.random() - 0.5) * 2;
+                    }
+                });
+                
+                // Apply wind force to ball if close
+                if (gameState.ball && gameState.ball.userData.physicsBody) {
+                    const ballPos = gameState.ball.position;
+                    const fanPos = fan.mesh.position;
+                    const distance = ballPos.distanceTo(fanPos);
+                    
+                    if (distance < 4) {
+                        const direction = new THREE.Vector3()
+                            .subVectors(ballPos, fanPos)
+                            .normalize();
+                        
+                        const force = fan.windStrength / (distance * 0.5);
+                        gameState.ball.userData.physicsBody.applyForce(
+                            new CANNON.Vec3(direction.x * force, 0, direction.z * force),
+                            gameState.ball.userData.physicsBody.position
+                        );
+                    }
+                }
+            });
+        }
+
+        // Window resize
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Animation loop
+        let lastTime = 0;
+        function animate(time) {
+            requestAnimationFrame(animate);
+            
+            const deltaTime = (time - lastTime) / 1000;
+            lastTime = time;
+            
+            // Update physics
+            world.step(1/60);
+            
+            // Sync Three.js mesh with physics body
+            if (gameState.ball && gameState.ball.userData.physicsBody) {
+                const body = gameState.ball.userData.physicsBody;
+                gameState.ball.position.copy(body.position);
+                gameState.ball.quaternion.copy(body.quaternion);
+                
+                // Check dustbin collision
+                checkDustbinCollision();
+            }
+            
+            // Update fans
+            updateFans(deltaTime || 0.016);
+            
+            // Render
+            renderer.render(scene, camera);
+        }
+
+        // Start game when page loads
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
